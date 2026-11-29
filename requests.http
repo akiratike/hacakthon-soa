@@ -1,0 +1,126 @@
+### ========================================================
+### PrimeHaven Real Estate Network - VS Code REST Client
+### (Click "Send Request" above each endpoint to test)
+### ========================================================
+
+@gatewayUrl = http://localhost:8080
+@eurekaUrl = http://localhost:8761
+
+### 1. Check Eureka Server Service Discovery Status
+GET {{eurekaUrl}}/eureka/apps
+Accept: application/json
+
+### 2. Fetch Public Property Listings (Via API Gateway - No Token Required)
+GET {{gatewayUrl}}/api/properties
+Accept: application/json
+
+### 3. Filter Properties by City or Status
+GET {{gatewayUrl}}/api/properties?city=New%20York&status=AVAILABLE
+Accept: application/json
+
+### 4. Register a Listing Agent (ROLE_AGENT)
+# @name registerAgent
+POST {{gatewayUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+    "email": "agent.marcus@primehaven.com",
+    "password": "AgentSecret2026!",
+    "fullName": "Marcus Vance",
+    "role": "AGENT"
+}
+
+### 5. Login as Agent to Retrieve JWT Token
+# @name loginAgent
+POST {{gatewayUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "agent.marcus@primehaven.com",
+    "password": "AgentSecret2026!"
+}
+
+### Extract Token into variable
+@agentToken = {{loginAgent.response.body.token}}
+
+### 6. Register a Prospective Buyer / Client (ROLE_CLIENT)
+# @name registerClient
+POST {{gatewayUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+    "email": "client.sophia@example.com",
+    "password": "ClientSecret2026!",
+    "fullName": "Sophia Martinez",
+    "role": "CLIENT"
+}
+
+### 7. Login as Client
+# @name loginClient
+POST {{gatewayUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+    "email": "client.sophia@example.com",
+    "password": "ClientSecret2026!"
+}
+
+@clientToken = {{loginClient.response.body.token}}
+
+### 8. Create a New Property Listing (Requires ROLE_AGENT)
+POST {{gatewayUrl}}/api/properties
+Content-Type: application/json
+Authorization: Bearer {{agentToken}}
+
+{
+    "title": "Beacon Hill Historic Brownstone",
+    "description": "Restored multi-level brownstone with private courtyard garden and rooftop deck.",
+    "propertyType": "RESIDENTIAL",
+    "status": "AVAILABLE",
+    "price": 2890000.00,
+    "address": "42 Mount Vernon St",
+    "city": "Boston",
+    "bedrooms": 4,
+    "bathrooms": 4,
+    "areaSqFt": 4100.0
+}
+
+### 9. Verify RBAC Security: Client attempting to create property is REJECTED (403 Forbidden)
+POST {{gatewayUrl}}/api/properties
+Content-Type: application/json
+Authorization: Bearer {{clientToken}}
+
+{
+    "title": "Unauthorized Listing Attempt",
+    "propertyType": "RESIDENTIAL",
+    "status": "AVAILABLE",
+    "price": 999999.00
+}
+
+### 10. Submit a Customer Inquiry on Property #1
+# @name createInquiry
+POST {{gatewayUrl}}/api/inquiries
+Content-Type: application/json
+Authorization: Bearer {{clientToken}}
+
+{
+    "propertyId": 1,
+    "clientName": "Sophia Martinez",
+    "clientEmail": "client.sophia@example.com",
+    "message": "Interested in viewing the Skyline Luxury Penthouse this weekend."
+}
+
+@inquiryId = {{createInquiry.response.body.id}}
+
+### 11. Inter-Service Communication: Inquiry -> Property -> Visit
+### (Books guided visit on property with the assigned listing agent)
+POST {{gatewayUrl}}/api/inquiries/1/schedule-visit?notes=Buyer%20preferred%20time%20Saturday%2011am
+Authorization: Bearer {{agentToken}}
+
+### 12. Query Full Aggregated Summary (Inquiry + Property + Visit)
+GET {{gatewayUrl}}/api/inquiries/1/summary
+Authorization: Bearer {{clientToken}}
+
+### 13. Update Property Status (e.g. UNDER_OFFER)
+PUT {{gatewayUrl}}/api/properties/1/status?status=UNDER_OFFER
+Authorization: Bearer {{agentToken}}

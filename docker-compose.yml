@@ -1,0 +1,93 @@
+version: '3.8'
+
+services:
+  eureka-server:
+    build: ./eureka-server
+    container_name: primehaven-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - primehaven-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: primehaven-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - primehaven-net
+
+  auth-service:
+    build: ./auth-service
+    container_name: primehaven-auth
+    ports:
+      - "8081:8081"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - primehaven-net
+
+  property-service-1:
+    build: ./property-service
+    container_name: primehaven-property-1
+    ports:
+      - "8082:8082"
+    environment:
+      - SERVER_PORT=8082
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - primehaven-net
+
+  property-service-2:
+    build: ./property-service
+    container_name: primehaven-property-2
+    ports:
+      - "8085:8085"
+    environment:
+      - SERVER_PORT=8085
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+    networks:
+      - primehaven-net
+
+  visit-service:
+    build: ./visit-service
+    container_name: primehaven-visit
+    ports:
+      - "8083:8083"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+      - property-service-1
+    networks:
+      - primehaven-net
+
+  inquiry-service:
+    build: ./inquiry-service
+    container_name: primehaven-inquiry
+    ports:
+      - "8084:8084"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - eureka-server
+      - property-service-1
+      - visit-service
+    networks:
+      - primehaven-net
+
+networks:
+  primehaven-net:
+    driver: bridge

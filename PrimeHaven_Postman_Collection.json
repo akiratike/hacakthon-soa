@@ -1,0 +1,846 @@
+{
+  "info": {
+    "name": "PrimeHaven Enterprise Real Estate Platform (PS032)",
+    "description": "Comprehensive Postman test collection for PrimeHaven Spring Boot Microservices: Eureka, API Gateway (Load Balancing), Auth (JWT), Property CRUD, Visit Scheduling, Inquiry & Inter-Service Feign Communication.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Eureka Server & Discovery",
+      "item": [
+        {
+          "name": "Check Eureka Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{eureka_url}}",
+              "host": ["{{eureka_url}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Eureka Server is UP (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Contains System Status text', function () {",
+                  "    pm.expect(pm.response.text()).to.include('System Status');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. JWT Authentication",
+      "item": [
+        {
+          "name": "1. Register Agent User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"agent.sarah@primehaven.com\",\n  \"password\": \"agentPass123!\",\n  \"fullName\": \"Sarah Jenkins\",\n  \"role\": \"ROLE_AGENT\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/auth/register",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created or 400 (if already exists)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 400]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Register Client User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"client.david@primehaven.com\",\n  \"password\": \"clientPass123!\",\n  \"fullName\": \"David Miller\",\n  \"role\": \"ROLE_CLIENT\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/auth/register",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 201 Created or 400 (if already exists)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([201, 400]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Login Agent (Auto-saves accessToken)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"agent.sarah@primehaven.com\",\n  \"password\": \"agentPass123!\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/auth/login",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login Successful (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns JWT token & Saves to Environment', function () {",
+                  "    var json = pm.response.json();",
+                  "    var token = json.accessToken || json.token;",
+                  "    pm.expect(token).to.be.a('string');",
+                  "    pm.environment.set('accessToken', token);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Validate JWT Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/auth/validate",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "auth", "validate"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Token Valid (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Token validity is true', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.valid).to.eql(true);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Security & Gateway Rejection Tests",
+      "item": [
+        {
+          "name": "Reject Missing Token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Missing Token Rejected (Status 401 or 403)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Fake / Invalid Token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer this.is.a.completely.fake.and.invalid.jwt.token"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Invalid Token Rejected (Status 401 or 403)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Property Service CRUD & Load Balancing",
+      "item": [
+        {
+          "name": "1. [CREATE] Create Property",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Metropolitan Sky Penthouse\",\n  \"description\": \"Luxury 4-bedroom duplex penthouse with private sky deck and panoramic city skyline view.\",\n  \"location\": \"Downtown Manhattan, New York\",\n  \"propertyType\": \"RESIDENTIAL\",\n  \"status\": \"AVAILABLE\",\n  \"price\": 1895000.00,\n  \"address\": \"750 5th Avenue, Suite 50A\",\n  \"city\": \"New York\",\n  \"bedrooms\": 4,\n  \"bathrooms\": 4,\n  \"areaSqFt\": 3400.0,\n  \"agentName\": \"Sarah Jenkins\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/properties",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Property Created (Status 201)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Stores Property ID', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.environment.set('propertyId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. [READ] Get All Properties",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns property list array', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. [READ] Get Property By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties/{{propertyId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties", "{{propertyId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Matches Property ID', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id.toString()).to.eql(pm.environment.get('propertyId').toString());",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. [UPDATE] Update Property",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Metropolitan Sky Penthouse - Updated Specs\",\n  \"description\": \"Luxury 4-bedroom duplex penthouse with custom Italian kitchen, private sky deck, and panoramic city views.\",\n  \"location\": \"Downtown Manhattan, New York\",\n  \"propertyType\": \"RESIDENTIAL\",\n  \"status\": \"RESERVED\",\n  \"price\": 1950000.00,\n  \"address\": \"750 5th Avenue, Suite 50A\",\n  \"city\": \"New York\",\n  \"bedrooms\": 4,\n  \"bathrooms\": 5,\n  \"areaSqFt\": 3550.0,\n  \"agentName\": \"Sarah Jenkins\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/properties/{{propertyId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties", "{{propertyId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Status changed to RESERVED and price updated', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('RESERVED');",
+                  "    pm.expect(json.price).to.eql(1950000);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. [LOAD BALANCING] Gateway Round-Robin Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties/instance-info",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties", "instance-info"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Load Balancer returned response (200 OK)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Header indicates serving instance port', function () {",
+                  "    var port = pm.response.headers.get('X-Served-By-Port') || pm.response.json().port;",
+                  "    pm.expect(port).to.be.oneOf(['8082', '8085']);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. [DELETE] Delete Property",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/properties/{{propertyId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "properties", "{{propertyId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Property Deleted (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Visit Service CRUD & Scheduling",
+      "item": [
+        {
+          "name": "1. [CREATE] Schedule Guided Visit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": 1,\n  \"clientName\": \"David Miller\",\n  \"clientEmail\": \"client.david@primehaven.com\",\n  \"clientPhone\": \"+1-212-555-0199\",\n  \"visitDate\": \"2026-12-15\",\n  \"visitTime\": \"14:30\",\n  \"notes\": \"Interested in sky deck layout and parking allotment.\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/visits",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "visits"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Visit Scheduled (Status 201)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Stores Visit ID', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.environment.set('visitId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. [READ] Get All Visits",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/visits",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "visits"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns list of visits', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. [READ] Get Visit By ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/visits/{{visitId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "visits", "{{visitId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Matches Visit ID', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id.toString()).to.eql(pm.environment.get('visitId').toString());",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. [UPDATE] Update Visit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"notes\": \"Inspection completed. Buyer requested draft purchase agreement.\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/visits/{{visitId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "visits", "{{visitId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Visit status is COMPLETED', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('COMPLETED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. [DELETE] Cancel / Delete Visit",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/visits/{{visitId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "visits", "{{visitId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Visit Cancelled/Deleted (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Inquiry Service & Inter-Service Feign",
+      "item": [
+        {
+          "name": "1. [CREATE] Submit Inquiry (Inquiry -> Property Feign)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": 1,\n  \"clientName\": \"David Miller\",\n  \"email\": \"client.david@primehaven.com\",\n  \"subject\": \"Pricing breakdown and HOA fees inquiry\",\n  \"message\": \"Can you provide the detailed breakdown of HOA maintenance charges and property taxes?\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/inquiries",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "inquiries"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Inquiry Submitted (Status 201)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Stores Inquiry ID', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.id).to.be.a('number');",
+                  "    pm.environment.set('inquiryId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. [READ] Get All Inquiries",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/inquiries",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "inquiries"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns list of inquiries', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. [INTER-SERVICE] Get Composite Detail (Inquiry -> Property -> Visit)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/inquiries/{{inquiryId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "inquiries", "{{inquiryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Composite response contains inquiry and property from Feign', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.inquiry).to.be.an('object');",
+                  "    pm.expect(json.property).to.be.an('object');",
+                  "    pm.expect(json.relatedVisits).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. [UPDATE] Agent Respond to Inquiry",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response\": \"HOA fees are $1,250/month including 24/7 concierge, gym, heated pool, and valet parking.\"\n}"
+            },
+            "url": {
+              "raw": "{{gateway_url}}/api/inquiries/{{inquiryId}}/respond",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "inquiries", "{{inquiryId}}", "respond"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Inquiry status updated to RESPONDED', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('RESPONDED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. [DELETE] Delete Inquiry",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{gateway_url}}/api/inquiries/{{inquiryId}}",
+              "host": ["{{gateway_url}}"],
+              "path": ["api", "inquiries", "{{inquiryId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Inquiry Deleted (Status 200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
